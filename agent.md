@@ -39,6 +39,7 @@ flowchart LR
 | **DesireMovies** | `DesireMovies` | **`2`** | Stream links true resolution & size detection, eliminated duplicate 1080p badges & greedy HTML matching |
 | **System Font** | `SystemFont` | **`13`** | Safe Pre-Inflation Shield, PreDraw Gate & Native Opaque BottomSheet Protection |
 | **AudioBookBay** | `AudioBookBay` | **`3`** | Stream unabridged audiobooks from AudioBookBay via TorrServer & BitTorrent |
+| **FlixMirror** | `FlixMirror` | **`1`** | Stream HD Bollywood, Hollywood, South Indian & Korean movies and web series from FlixMirror via PlayDrive HLS |
 
 ---
 
@@ -371,6 +372,21 @@ flowchart LR
      * Added `hubcloud_url` -> `download_url` fallback on failure, GDFlix support, and registered HubCloud mirror domains (`hubcloud.mov`, `hubcloud.one`, `hubcloud.cx`, `hubcloud.foo`, `hubcloud.fans`).
      * Fixed Season 0 pack episode index collisions across multi-season series and sorted emitted links by descending file size, resolution, and server priority.
   3. **Version**: Bumped to **v5** in `H2RxDMovies/build.gradle.kts`, `.github/workflows/build.yml`, and `agent.md`.
+
+---
+
+### 13. FlixMirror: New Provider Implementation (v1)
+* **Goal**: Build a standalone CloudStream plugin for FlixMirror (`https://flixmirror.jiostar.work`) supporting movies, multi-season web series, OTT platform feeds, regional categories, search, and direct PlayDrive HLS streaming.
+* **Features & Implementation**:
+  1. **12 Curated Home & OTT Rows**:
+     * `Trending Now`, `Latest Releases`, `All Movies & Series`, `Bollywood`, `Hollywood`, `South Indian`, `Korean & K-Dramas`, `Web Series`, `Netflix`, `Amazon Prime Video`, `JioHotstar`, and `SonyLIV` with full pagination.
+  2. **Search, Quick Search & Bookmark Resilience**:
+     * Paginated `/api/v1/search` integration, `/api/v1/item?slug=` support for canonical `/movie/` and `/series/` URLs, and IMDb/title fallback lookup for saved bookmarks.
+  3. **Rich Metadata & Series Support**:
+     * Concurrent `/api/v1/details` and `/api/v1/stream` resolution populating synopsis, director, cast, genres, IMDb score, runtime, audio languages, OTT network tags, and season/episode lists with episode thumbnails and descriptions.
+  4. **PlayDrive (`playdrive.vip`) Sealed HLS Extractor**:
+     * Resolves `/api/v1/proxy/embed` redirects to `playdrive.vip`, dynamically reads `window.__PA_SEAL_KEY__` and `window.__PA_PLAY__`, unseals `pa!~` XOR-encoded master `.m3u8` URLs, and emits multi-audio, multi-resolution (up to 4K), subtitle-enabled HLS streams with required `Referer` and `Origin` headers.
+  5. **Version**: Initial release **v1**.
 
 ---
 
