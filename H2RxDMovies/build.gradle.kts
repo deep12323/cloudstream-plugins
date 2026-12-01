@@ -1,6 +1,6 @@
 import java.io.File
 
-version = 5
+version = 6
 
 cloudstream {
     description = "Stream movies & TV series from H2RxDMovies (HubCloud direct R2 & Google CDN streams)"

@@ -136,7 +136,7 @@ class H2RxDMoviesProvider : MainAPI() {
         val detailUrl = "$apiUrl/api/v1/media/$id"
 
         try {
-            val detailResp = HubCloud.retryGet(detailUrl, headers = requestHeaders, timeout = 20L)
+            val detailResp = HubCloud.retryGet(detailUrl, headers = requestHeaders, timeout = 20L, retries = 3)
             if (detailResp == null || !detailResp.isSuccessful) return null
 
             val mediaDetail: MediaDetailResponse = mapper.readValue(detailResp.text)
@@ -147,12 +147,16 @@ class H2RxDMoviesProvider : MainAPI() {
             val type = if (isSeries) TvType.TvSeries else TvType.Movie
 
             if (isSeries) {
-                val dlResp = HubCloud.retryGet("$apiUrl/api/v1/series/$id/downloads", headers = requestHeaders, timeout = 20L)
+                val dlResp = HubCloud.retryGet("$apiUrl/api/v1/series/$id/downloads", headers = requestHeaders, timeout = 20L, retries = 3)
                 val episodesList = mutableListOf<Episode>()
-                var packEpisodeIndex = 1
 
                 if (dlResp != null && dlResp.isSuccessful) {
                     val seriesData: SeriesDownloadsResponse = mapper.readValue(dlResp.text)
+                    var packEpisodeIndex = (seriesData.seasons
+                        .filter { it.season == 0 }
+                        .flatMap { it.episodes }
+                        .maxOfOrNull { it.episode } ?: 0) + 1
+
                     for (season in seriesData.seasons) {
                         val seasonNum = season.season
 
@@ -227,7 +231,7 @@ class H2RxDMoviesProvider : MainAPI() {
         val s = source.lowercase()
         return when {
             s.contains("10gbps") -> 5
-            s.contains("fsl") || s.contains("r2") -> 4
+            s.contains("fsl") || s.contains("r2") || s.contains("zipdisk") -> 4
             s.contains("fast") || s.contains("stream") -> 3
             s.contains("pixeldrain fast") -> 2
             s.contains("pixeldrain") -> 1

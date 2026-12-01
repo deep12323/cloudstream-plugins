@@ -250,6 +250,36 @@ open class HubCloud : ExtractorApi() {
             return found
         }
 
+        private val HUBCLOUD_MIRRORS = listOf("hubcloud.mov", "hubcloud.one", "hubcloud.pw")
+
+        private fun buildMirrorCandidates(targetUrl: String): List<String> {
+            val uri = try { URI(targetUrl) } catch (_: Exception) { return listOf(targetUrl) }
+            val host = uri.host?.lowercase() ?: return listOf(targetUrl)
+            if (!host.contains("hubcloud")) return listOf(targetUrl)
+
+            val pathAndQuery = buildString {
+                append(uri.rawPath ?: "")
+                if (!uri.rawQuery.isNullOrBlank()) append("?${uri.rawQuery}")
+            }
+            val candidates = mutableListOf(targetUrl)
+            for (mirror in HUBCLOUD_MIRRORS) {
+                if (host != mirror) {
+                    candidates.add("https://$mirror$pathAndQuery")
+                }
+            }
+            return candidates.distinct()
+        }
+
+        private fun hasDirectServerLinks(html: String): Boolean {
+            return html.contains(".cloudflarestorage.com", ignoreCase = true) ||
+                html.contains(".r2.dev", ignoreCase = true) ||
+                html.contains("storage.googleapis.com", ignoreCase = true) ||
+                html.contains(".workers.dev/", ignoreCase = true) ||
+                html.contains("pages.dev/", ignoreCase = true) ||
+                html.contains("pixeldrain.", ignoreCase = true) ||
+                Regex("""(?:pixel|gpdl\d*|cdn\d*)\.hubcloud\.""", RegexOption.IGNORE_CASE).containsMatchIn(html)
+        }
+
         suspend fun resolveHubCloud(
             hubUrl: String,
             downloadItem: DownloadItem?,
@@ -263,26 +293,38 @@ open class HubCloud : ExtractorApi() {
                 var html2Raw = ""
 
                 if (!targetUrl.contains("hubcloud.php", ignoreCase = true)) {
-                    val resp1 = retryGet(targetUrl, BASE_HEADERS, timeout = 15L) ?: return false
-                    if (!resp1.isSuccessful) return false
-                    refererUrl = resp1.okhttpResponse.request.url.toString()
-                    initialHtml = resp1.text
+                    var resolvedGateway = false
+                    for (candidateUrl in buildMirrorCandidates(targetUrl)) {
+                        val resp1 = retryGet(candidateUrl, BASE_HEADERS, timeout = 15L) ?: continue
+                        if (!resp1.isSuccessful) continue
 
-                    var gateway = Regex("""href=["'](https?://[^"'\s]*hubcloud\.php[^"'\s]*)["']""", RegexOption.IGNORE_CASE)
-                        .find(initialHtml)?.groupValues?.get(1)
-                    if (gateway == null) {
-                        val doc1 = resp1.document
-                        gateway = doc1.selectFirst("a[href*='hubcloud.php'], a#download, a.btn-primary, a.btn-success")
-                            ?.attr("abs:href")
-                            ?.takeIf { it.isNotBlank() }
-                    }
+                        val currentUrl = resp1.okhttpResponse.request.url.toString()
+                        val body1 = resp1.text
+                        var gateway = Regex("""href=["'](https?://[^"'\s]*hubcloud\.php[^"'\s]*)["']""", RegexOption.IGNORE_CASE)
+                            .find(body1)?.groupValues?.get(1)
+                        if (gateway == null) {
+                            val doc1 = resp1.document
+                            gateway = doc1.selectFirst("a[href*='hubcloud.php'], a#download, a.btn-primary, a.btn-success")
+                                ?.attr("abs:href")
+                                ?.takeIf { it.isNotBlank() }
+                        }
 
-                    if (gateway != null) {
-                        page2Url = resolveRelativeUrl(refererUrl, gateway)
-                    } else {
-                        // Some mirrors render final server buttons directly on the first page.
-                        html2Raw = initialHtml
+                        if (gateway != null) {
+                            refererUrl = currentUrl
+                            initialHtml = body1
+                            page2Url = resolveRelativeUrl(currentUrl, gateway)
+                            resolvedGateway = true
+                            break
+                        } else if (hasDirectServerLinks(body1)) {
+                            // Some mirrors render final server buttons directly on the first page.
+                            refererUrl = currentUrl
+                            initialHtml = body1
+                            html2Raw = body1
+                            resolvedGateway = true
+                            break
+                        }
                     }
+                    if (!resolvedGateway) return false
                 }
 
                 if (html2Raw.isEmpty()) {
@@ -332,6 +374,20 @@ open class HubCloud : ExtractorApi() {
                     }
                 }
 
+                // 1b. ZipDisk Server (Google Cloud Storage) & direct Cloudflare Workers file links
+                val zipDiskMatches = Regex("""href=["'](https?://storage\.googleapis\.com/[^"'\s]+)["']""").findAll(html2)
+                for (match in zipDiskMatches) {
+                    if (emitExtractorLink("HubCloud ZipDisk", match.groupValues[1], downloadItem, effectiveSize, combinedFileInfo, seenUrls, callback)) {
+                        foundAny = true
+                    }
+                }
+                val workersMatches = Regex("""href=["'](https?://[^"'\s]*\.workers\.dev/[^"'\s]+)["']""").findAll(html2)
+                for (match in workersMatches) {
+                    if (emitExtractorLink("HubCloud Fast", match.groupValues[1], downloadItem, effectiveSize, combinedFileInfo, seenUrls, callback)) {
+                        foundAny = true
+                    }
+                }
+
                 // 2. High-speed 10Gbps Server (Google UploadServer CDN via pixel / gpdl)
                 val pixelHubMatches = Regex(
                     """href=["'](https?://(?:pixel|gpdl\d*|cdn\d*)\.hubcloud\.[^"'\s]+)["']|href=["'](https?://[^"'\s]*hubcloud\.[^"'\s]*\?id=[^"'\s]+)["']"""
@@ -367,7 +423,9 @@ open class HubCloud : ExtractorApi() {
                     if (!directGoogleUrl.contains("googleusercontent.com") &&
                         !directGoogleUrl.contains("drive.google.com") &&
                         !directGoogleUrl.contains(".r2.dev") &&
-                        !directGoogleUrl.contains(".cloudflarestorage.com")
+                        !directGoogleUrl.contains(".cloudflarestorage.com") &&
+                        !directGoogleUrl.contains("storage.googleapis.com") &&
+                        !directGoogleUrl.contains(".workers.dev/")
                     ) {
                         val bodyLink = Regex("""href=["'](https?://(?:video-downloads\.googleusercontent\.com|[^"'\s]*\.googleusercontent\.com|drive\.google\.com)[^"'\s]*)["']""")
                             .find(bodyText)?.groupValues?.get(1)
@@ -383,6 +441,8 @@ open class HubCloud : ExtractorApi() {
                             directGoogleUrl.contains("drive.google.com") ||
                             directGoogleUrl.contains(".r2.dev") ||
                             directGoogleUrl.contains(".cloudflarestorage.com") ||
+                            directGoogleUrl.contains("storage.googleapis.com") ||
+                            directGoogleUrl.contains(".workers.dev/") ||
                             directGoogleUrl.contains(".mkv", ignoreCase = true) ||
                             directGoogleUrl.contains(".mp4", ignoreCase = true) ||
                             directGoogleUrl.contains(".zip", ignoreCase = true))
