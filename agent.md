@@ -30,7 +30,7 @@ flowchart LR
 | Plugin Name | Internal ID | Version | Description |
 |---|---|---|---|
 | **TorrServe** | `TorrServe` | **`7`** | BitTorrent streaming engine |
-| **External Players** | `ExternalPlayers` | **`4`** | External video players integration |
+| **External Players** | `ExternalPlayers` | **`5`** | External video players integration |
 | **Skip Torrent Warning**| `SkipTorrentWarning` | `3` | Bypasses torrent confirmation dialog & displays live stats |
 | **Popup Blocker** | `PopupBlocker` | **`3`** | Universal shield blocking donation popups, announcement modals, and dialogs across all extensions (AllForU, CNCVerse, Raghav, Phisher Repo, etc.) |
 | **H2RxDMovies** | `H2RxDMovies` | **`5`** | 25-row catalogue streaming movies & TV series via HubCloud |
@@ -185,9 +185,12 @@ flowchart LR
 
 ---
 
-### 6. ExternalPlayers: Custom & Manual External Players Manager + mpvEx & Defaults (v3 & v4)
+### 6. ExternalPlayers: Custom & Manual External Players Manager + mpvEx, Defaults & Built-in Menu Toggles (v3, v4 & v5)
 * **Feature (v3)**: Add setting in External Players to manually add external players, keep default players (MPV Infinity, mpvEx, 1DM) added by default, and allow removing any players (both built-in defaults and custom ones).
 * **Metadata Cleanup (v4)**: Stripped clutter from the repository display name and description. Changed title to cleanly read `External Players` and description to `External video players integration`.
+* **Built-in CloudStream Menu Toggles (v5)**: Added individual toggles in `ExternalPlayersSettingsDialog` under **CLOUDSTREAM MENU OPTIONS** to turn off unused CloudStream built-in options (`Play in Browser`, `Play in m3u8 player`, `Auto download`, `Download mirror`, and `Play in app`).
+  * `Play in Browser` (`PlayInBrowserAction`) and `Play in m3u8 player` (`ViewM3U8Action`) are synchronized directly in `VideoClickActionHolder.allVideoClickActions` and restored cleanly on toggle or plugin unload.
+  * `Auto download` (`ACTION_DOWNLOAD_EPISODE`), `Download mirror` (`ACTION_DOWNLOAD_MIRROR`), and `Play in app` (`ACTION_PLAY_EPISODE_IN_PLAYER`) are filtered cleanly by action ID via `ResultViewModel2` `_selectPopup` / `selectPopup` interception across both Phone (`ResultFragmentPhone`) and TV (`ResultFragmentTv`) UIs, preserving exact action IDs for all remaining options without index shifting.
 * **Architecture & Features**:
   1. **Built-in Defaults**: Out-of-the-box support for MPV Infinity (`app.infinity.mpvz`), mpvEx (`app.marlboroadvance.mpvex` / `app.adityanarvekar.mpvex`), and 1DM (`idm.internet.download.manager.plus`).
   2. **Total Removal & Management Power**: Every player (built-in or custom) has an instant toggle and a deletion button with confirmation. When deleted, it is removed from preferences and `VideoClickActionHolder.allVideoClickActions` immediately.

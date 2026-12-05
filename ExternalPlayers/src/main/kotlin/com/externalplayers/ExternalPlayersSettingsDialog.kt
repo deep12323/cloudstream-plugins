@@ -59,7 +59,7 @@ object ExternalPlayersSettingsDialog {
         rootLayout.addView(titleView)
 
         val subTitleView = TextView(ctx).apply {
-            text = "Add, remove, or customize external players in CloudStream"
+            text = "Manage external players and built-in CloudStream menu options"
             textSize = 12f
             setTextColor(Color.parseColor("#94A3B8"))
             setPadding(0, 0, 0, dp(ctx, 12))
@@ -114,7 +114,11 @@ object ExternalPlayersSettingsDialog {
         actionsBar.addView(restoreDefaultsBtn)
         rootLayout.addView(actionsBar)
 
-        // Section Label
+        // Scrollable container holding Configured Players and CloudStream Menu Options
+        val scrollContent = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
         val sectionHeader = TextView(ctx).apply {
             text = "CONFIGURED PLAYERS"
             textSize = 11f
@@ -122,20 +126,46 @@ object ExternalPlayersSettingsDialog {
             setTextColor(Color.parseColor("#38BDF8"))
             setPadding(dp(ctx, 2), 0, 0, dp(ctx, 6))
         }
-        rootLayout.addView(sectionHeader)
+        scrollContent.addView(sectionHeader)
 
-        // Player List Container inside ScrollView
         val listContainer = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
         }
+        scrollContent.addView(listContainer)
 
+        val optionsHeader = TextView(ctx).apply {
+            text = "CLOUDSTREAM MENU OPTIONS"
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#38BDF8"))
+            setPadding(dp(ctx, 2), dp(ctx, 10), 0, dp(ctx, 2))
+        }
+        scrollContent.addView(optionsHeader)
+
+        val optionsSubHeader = TextView(ctx).apply {
+            text = "Turn off built-in options you don't use in episode menus"
+            textSize = 11f
+            setTextColor(Color.parseColor("#94A3B8"))
+            setPadding(dp(ctx, 2), 0, 0, dp(ctx, 8))
+        }
+        scrollContent.addView(optionsSubHeader)
+
+        val builtInOptionsContainer = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        scrollContent.addView(builtInOptionsContainer)
+
+        val maxScrollHeight = minOf(
+            dp(ctx, 380),
+            (ctx.resources.displayMetrics.heightPixels * 0.58f).toInt().coerceAtLeast(dp(ctx, 240))
+        )
         val scrollView = ScrollView(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(ctx, 280)
+                maxScrollHeight
             )
             isFillViewport = true
-            addView(listContainer)
+            addView(scrollContent)
         }
         rootLayout.addView(scrollView)
 
@@ -264,7 +294,63 @@ object ExternalPlayersSettingsDialog {
             }
         }
 
+        fun renderBuiltInOptions() {
+            builtInOptionsContainer.removeAllViews()
+            for (option in ExternalPlayersManager.BuiltInOption.entries) {
+                val card = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = roundedDrawable(ctx, Color.parseColor("#1E293B"), 10)
+                    setPadding(dp(ctx, 12), dp(ctx, 9), dp(ctx, 10), dp(ctx, 9))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        setMargins(0, 0, 0, dp(ctx, 8))
+                    }
+                    isFocusable = true
+                }
+
+                val textLayout = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+
+                val titleTv = TextView(ctx).apply {
+                    text = option.title
+                    textSize = 14f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.parseColor("#F1F5F9"))
+                }
+                textLayout.addView(titleTv)
+
+                val subTv = TextView(ctx).apply {
+                    text = option.subtitle
+                    textSize = 11f
+                    setTextColor(Color.parseColor("#94A3B8"))
+                    setPadding(0, dp(ctx, 2), 0, 0)
+                }
+                textLayout.addView(subTv)
+                card.addView(textLayout)
+
+                val toggle = Switch(ctx).apply {
+                    isChecked = ExternalPlayersManager.isBuiltInOptionEnabled(ctx, option)
+                    setOnCheckedChangeListener { _, isChecked ->
+                        ExternalPlayersManager.setBuiltInOptionEnabled(ctx, option, isChecked)
+                        ExternalPlayersManager.reloadActions(plugin, ctx)
+                    }
+                }
+                card.addView(toggle)
+                card.setOnClickListener {
+                    toggle.toggle()
+                }
+
+                builtInOptionsContainer.addView(card)
+            }
+        }
+
         renderList()
+        renderBuiltInOptions()
 
         // Done button
         var mainDialog: AlertDialog? = null
@@ -299,7 +385,8 @@ object ExternalPlayersSettingsDialog {
                 ExternalPlayersManager.restoreDefaults(ctx)
                 ExternalPlayersManager.reloadActions(plugin, ctx)
                 renderList()
-                Toast.makeText(ctx, "Default players restored", Toast.LENGTH_SHORT).show()
+                renderBuiltInOptions()
+                Toast.makeText(ctx, "Defaults restored", Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -636,7 +723,7 @@ object ExternalPlayersSettingsDialog {
         layout.addView(titleTv)
 
         val msgTv = TextView(ctx).apply {
-            text = "This will reset your external players list back to default (Mpv Infinity, mpvEx, and 1DM)."
+            text = "This will reset your external players list back to default (Mpv Infinity, mpvEx, and 1DM) and turn on all built-in CloudStream menu options."
             textSize = 12f
             setTextColor(Color.parseColor("#94A3B8"))
             setPadding(0, 0, 0, dp(ctx, 14))
