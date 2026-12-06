@@ -24,7 +24,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build Providers
-        run: ./gradlew :TorrServe:make :ExternalPlayers:make :SkipTorrentWarning:make :PopupBlocker:make :H2RxDMovies:make :AllInOneLiveTV:make :MoviesDrive:make :DesireMovies:make :SystemFont:make :NetflixPlayerUI:make :AudioBookBay:make :FlixMirror:make
+        run: ./gradlew :TorrServe:make :ExternalPlayers:make :SkipTorrentWarning:make :PopupBlocker:make :H2RxDMovies:make :AllInOneLiveTV:make :MoviesDrive:make :DesireMovies:make :SystemFont:make :NetflixPlayerUI:make :AudioBookBay:make :FlixMirror:make :DocumentaryArea:make :IHaveNoTV:make
 
       - name: Generate repo.json and plugins.json
         run: |
@@ -196,6 +196,32 @@ jobs:
               "authors": ["deepu2135"],
               "status": 1,
               "description": "Stream HD Bollywood, Hollywood, South Indian & Korean movies and web series from FlixMirror"
+            },
+            {
+              "name": "Documentary Area",
+              "internalName": "DocumentaryArea",
+              "url": "https://raw.githubusercontent.com/deep12323/cloudstream-plugins/builds/DocumentaryArea.cs3?v=1",
+              "tvTypes": ["Documentary", "TvSeries"],
+              "language": "en",
+              "iconUrl": "https://www.documentaryarea.com/Favicons/apple-icon-180x180.png",
+              "apiVersion": 1,
+              "version": 1,
+              "authors": ["deepu2135"],
+              "status": 1,
+              "description": "Stream documentaries, docuseries, and 3D films with subtitles from Documentary Area"
+            },
+            {
+              "name": "I Have No TV",
+              "internalName": "IHaveNoTV",
+              "url": "https://raw.githubusercontent.com/deep12323/cloudstream-plugins/builds/IHaveNoTV.cs3?v=1",
+              "tvTypes": ["Documentary", "TvSeries"],
+              "language": "en",
+              "iconUrl": "https://ihavenotv.com/img/rocket32.png",
+              "apiVersion": 1,
+              "version": 1,
+              "authors": ["deepu2135"],
+              "status": 1,
+              "description": "Stream documentaries, docuseries, and educational films with subtitles from I Have No TV"
             }
           ]' > builds/plugins.json
 

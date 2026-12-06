@@ -1,3 +1,4 @@
+here save the .cs3 when I ask you save it - /storage/emulated/0/Cloudstream3/plugins
 # Development Progress & Engineering Log
 
 ## 📌 Overview
@@ -40,6 +41,8 @@ flowchart LR
 | **System Font** | `SystemFont` | **`13`** | Safe Pre-Inflation Shield, PreDraw Gate & Native Opaque BottomSheet Protection |
 | **AudioBookBay** | `AudioBookBay` | **`3`** | Stream unabridged audiobooks from AudioBookBay via TorrServer & BitTorrent |
 | **FlixMirror** | `FlixMirror` | **`1`** | Stream HD Bollywood, Hollywood, South Indian & Korean movies and web series from FlixMirror via PlayDrive HLS |
+| **Documentary Area** | `DocumentaryArea` | **`1`** | Stream documentaries, docuseries, and 3D films with subtitles from Documentary Area |
+| **I Have No TV** | `IHaveNoTV` | **`1`** | Stream documentaries, docuseries, and educational films with subtitles from I Have No TV |
 
 ---
 
@@ -390,6 +393,37 @@ flowchart LR
   4. **PlayDrive (`playdrive.vip`) Sealed HLS Extractor**:
      * Resolves `/api/v1/proxy/embed` redirects to `playdrive.vip`, dynamically reads `window.__PA_SEAL_KEY__` and `window.__PA_PLAY__`, unseals `pa!~` XOR-encoded master `.m3u8` URLs, and emits multi-audio, multi-resolution (up to 4K), subtitle-enabled HLS streams with required `Referer` and `Origin` headers.
   5. **Version**: Initial release **v1**.
+
+---
+
+### 14. DocumentaryArea: New Provider Implementation (v1)
+* **Goal**: Build a standalone CloudStream plugin for Documentary Area (`https://www.documentaryarea.com/`) supporting standalone documentaries, multi-part docuseries, 3D/VR documentaries, genre browsing, paginated search, and synced `.srt` subtitles.
+* **Features & Implementation**:
+  1. **32 Curated Home & Genre Rows**:
+     * `Featured` (`/results.php`), `Newly Added` (`/results-recent.php`), `Last Watched` (`/home.php` slider), `Most Viewed`, `Latest by Year`, `Complete Series` (`/series.php`), `3D Documentaries` (`/3D.php`), all 7 main topics (`History`, `Science`, `Nature`, `Technology`, `Culture`, `Medicine`, `Art`), and popular sub-genres with 0-indexed `?page=` pagination.
+  2. **Search, Series & Metadata Support**:
+     * Paginated `/results.php?search=...` search and quick search.
+     * Full multi-page episode aggregation for `/results-series.php?search=...` series listings (`TvSeriesLoadResponse`) plus direct playback and series cross-linking in recommendations for individual episodes (`TvType.Documentary`).
+     * Extracts release year, runtime duration, full synopsis, topic tags, and related documentaries carousel.
+  3. **Isolated Session-Bound Stream & Subtitle Extraction**:
+     * Fetches `player.php` / `/video/.../` using an isolated per-call `CookieJar` to capture the exact `PHPSESSID` bound to the JWPlayer `playback` token.
+     * Extracts HD (`/videoHD.php`), SD (`/video.php`), and 3D VR (`/video3D.php`, `/video3Dfull.php`) MP4 streams with required `Cookie` and `Referer` headers, alongside `.srt` subtitle tracks (`English`, `Español`, etc.).
+  4. **Version**: Initial release **v1**.
+
+---
+
+### 15. IHaveNoTV: New Provider Implementation (v1)
+* **Goal**: Build a standalone CloudStream plugin for I Have No TV (`https://ihavenotv.com/`) supporting documentaries, multi-episode series, category browsing, search & live suggestions, subtitles, and direct playback across AbyssPlayer, Vimeo, and built-in extractors.
+* **Features & Implementation**:
+  1. **19 Curated Home & Category Rows**:
+     * `Latest` (`/latest`), `Recommended` (`/recommended`), and all 17 curated categories (`Nature`, `Science`, `History`, `Astronomy`, `Physics`, `Technology`, `Environment`, `Brain & Psychology`, `Economics`, `Health`, `People`, `Music`, `Creativity`, `Design`, `Math`, `Travel`, `Lifehack`) with 16:9 posters and `?page=` pagination.
+  2. **Search, Quick Search & Series Support**:
+     * Paginated `/search?q=...&page=...` search and `/suggest?term=...` live quick search.
+     * Supports `/series/<slug>` (`TvSeriesLoadResponse` with season/episode numbers and runtimes) and documentary watch pages (`TvType.Documentary` with year, duration, clean tags, parent series cross-link, and recommendations).
+  3. **AbyssPlayer (`abyssplayer.com` / `abyss.to`), Vimeo & Subtitle Extraction**:
+     * Decodes and decrypts `datas` (`AES-256-CTR`, `MD5("$user_id:$slug:$md5_id")`) and signs `mp4_native` `/sora/<size>/<token>` requests (matching JS `md5(Number)` key derivation) to resolve direct `video/mp4` streams across both R2 and chunked embeds with `Referer: https://abyssplayer.com/`.
+     * Extracts progressive MP4 / HLS streams and tracks from `player.vimeo.com` embeds (`window.playerConfig`), falls back to CloudStream `loadExtractor` for StreamTape/YouTube, and loads hosted `.srt` subtitles via `/File/Get?virtualFilePath=...`.
+  4. **Version**: Initial release **v1**.
 
 ---
 

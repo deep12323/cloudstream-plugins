@@ -1,0 +1,2 @@
+-keep class com.ihavenotv.** { *; }
+-dontwarn com.ihavenotv.**
