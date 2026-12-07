@@ -70,15 +70,15 @@ jobs:
             {
               "name": "Popup Blocker",
               "internalName": "PopupBlocker",
-              "url": "https://raw.githubusercontent.com/deep12323/cloudstream-plugins/builds/PopupBlocker.cs3?v=3",
+              "url": "https://raw.githubusercontent.com/deep12323/cloudstream-plugins/builds/PopupBlocker.cs3?v=4",
               "tvTypes": ["Others"],
               "language": "en",
               "iconUrl": "https://raw.githubusercontent.com/google/material-design-icons/master/png/action/shield/materialicons/48dp/2x/baseline_shield_white_48dp.png",
               "apiVersion": 10,
-              "version": 3,
+              "version": 4,
               "authors": ["deepu2135"],
               "status": 1,
-              "description": "Universal shield that suppresses and blocks donation popups, announcement modals, and support dialogs across all CloudStream extensions (AllForU, CNCVerse, Raghav, Phisher Repo, etc.)"
+              "description": "Blocks donation popups and sponsor dialogs"
             },
             {
               "name": "H2RxDMovies",

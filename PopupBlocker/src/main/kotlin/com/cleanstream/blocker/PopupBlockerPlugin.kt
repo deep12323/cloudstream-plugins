@@ -59,25 +59,16 @@ class PopupBlockerPlugin : Plugin() {
 
         // --- TITLE ---
         val titleView = TextView(ctx).apply {
-            text = "🛡️ Popup & Donation Blocker"
+            text = "Popup Blocker"
             textSize = 18f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor("#F8FAFC"))
-            setPadding(0, 0, 0, dp(ctx, 4))
+            setPadding(0, 0, 0, dp(ctx, 14))
         }
         rootLayout.addView(titleView)
 
-        val descView = TextView(ctx).apply {
-            text = "Suppresses donation popups & sponsor dialogs (Raghav, CNCVerse, Phisher, etc.)"
-            textSize = 12f
-            setTextColor(Color.parseColor("#94A3B8"))
-            setPadding(0, 0, 0, dp(ctx, 14))
-        }
-        rootLayout.addView(descView)
-
         fun createToggleRow(
             title: String,
-            subtitle: String,
             initialState: Boolean,
             onChanged: (Boolean) -> Unit
         ): LinearLayout {
@@ -95,79 +86,53 @@ class PopupBlockerPlugin : Plugin() {
                 layoutParams = lp
             }
 
-            val textLayout = LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            }
-
             val titleTv = TextView(ctx).apply {
                 text = title
                 textSize = 14f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.parseColor("#F1F5F9"))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
-
-            val subTv = TextView(ctx).apply {
-                text = subtitle
-                textSize = 11f
-                setTextColor(Color.parseColor("#94A3B8"))
-                setPadding(0, dp(ctx, 2), 0, 0)
-            }
-
-            textLayout.addView(titleTv)
-            textLayout.addView(subTv)
 
             val toggle = Switch(ctx).apply {
                 isChecked = initialState
+                isFocusable = true
                 setOnCheckedChangeListener { _, isChecked ->
                     onChanged(isChecked)
                 }
             }
 
-            row.addView(textLayout)
+            row.addView(titleTv)
             row.addView(toggle)
             return row
         }
 
-        // Toggle 1: Block Donation Dialogs
-        val donationRow = createToggleRow(
-            title = "Block Donation Popups",
-            subtitle = "Intercept & dismiss donation dialogs (Raghav, CNCVerse, Phisher, etc.)",
-            initialState = PopupBlockerManager.isBlockDonationDialogsEnabled(ctx)
-        ) { enabled ->
-            PopupBlockerManager.setBlockDonationDialogsEnabled(ctx, enabled)
-        }
-        rootLayout.addView(donationRow)
+        rootLayout.addView(
+            createToggleRow(
+                title = "Block Donation Popups",
+                initialState = PopupBlockerManager.isBlockDonationDialogsEnabled(ctx)
+            ) { enabled ->
+                PopupBlockerManager.setBlockDonationDialogsEnabled(ctx, enabled)
+            }
+        )
 
-        // Toggle 2: Proactive Date Immunization
-        val immRow = createToggleRow(
-            title = "Proactive Shield",
-            subtitle = "Pre-authorizes cooldowns & goal status across all extensions",
-            initialState = PopupBlockerManager.isImmunizePrefsEnabled(ctx)
-        ) { enabled ->
-            PopupBlockerManager.setImmunizePrefsEnabled(ctx, enabled)
-        }
-        rootLayout.addView(immRow)
+        rootLayout.addView(
+            createToggleRow(
+                title = "Proactive Shield",
+                initialState = PopupBlockerManager.isImmunizePrefsEnabled(ctx)
+            ) { enabled ->
+                PopupBlockerManager.setImmunizePrefsEnabled(ctx, enabled)
+            }
+        )
 
-        // Toggle 3: Auto-Dismiss Ad Banners
-        val adRow = createToggleRow(
-            title = "Suppress Ad Banners",
-            subtitle = "Auto-dismiss popup cards containing ad, UPI, & sponsor links",
-            initialState = PopupBlockerManager.isAutoDismissAdsEnabled(ctx)
-        ) { enabled ->
-            PopupBlockerManager.setAutoDismissAdsEnabled(ctx, enabled)
-        }
-        rootLayout.addView(adRow)
-
-        // --- STATUS BADGE ---
-        val statusBadge = TextView(ctx).apply {
-            text = "● Shield Active — 0 popups allowed"
-            textSize = 11f
-            setTextColor(Color.parseColor("#10B981"))
-            setPadding(0, dp(ctx, 4), 0, dp(ctx, 10))
-            gravity = Gravity.CENTER
-        }
-        rootLayout.addView(statusBadge)
+        rootLayout.addView(
+            createToggleRow(
+                title = "Suppress Ad Banners",
+                initialState = PopupBlockerManager.isAutoDismissAdsEnabled(ctx)
+            ) { enabled ->
+                PopupBlockerManager.setAutoDismissAdsEnabled(ctx, enabled)
+            }
+        )
 
         // --- DONE / CLOSE BUTTON ---
         var alertDialog: AlertDialog? = null

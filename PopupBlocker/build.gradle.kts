@@ -7,10 +7,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0")
 }
 
-version = 3
+version = 4
 
 cloudstream {
-    description = "Universal shield that suppresses and blocks donation popups, announcement modals, and support dialogs across all CloudStream extensions (AllForU, CNCVerse, Raghav, Phisher Repo, etc.)"
+    description = "Blocks donation popups and sponsor dialogs"
     authors = listOf("deepu2135")
     status = 1
     tvTypes = listOf("Others")

@@ -32,7 +32,7 @@ flowchart LR
 |---|---|---|---|
 | **TorrServe** | `TorrServe` | **`8`** | BitTorrent streaming engine (includes warning bypass & live stats) |
 | **External Players** | `ExternalPlayers` | **`5`** | External video players integration |
-| **Popup Blocker** | `PopupBlocker` | **`3`** | Universal shield blocking donation popups, announcement modals, and dialogs across all extensions (AllForU, CNCVerse, Raghav, Phisher Repo, etc.) |
+| **Popup Blocker** | `PopupBlocker` | **`4`** | Blocks donation popups and sponsor dialogs |
 | **H2RxDMovies** | `H2RxDMovies` | **`5`** | 25-row catalogue streaming movies & TV series via HubCloud |
 | **Allinone Live TV** | `AllInOneLiveTV` | **`1`** | Live TV & Sports channels (JioTV Plus, SonyLiv, Sports TV, Fancode) |
 | **MoviesDrive** | `MoviesDrive` | **`10`** | Stream links true resolution & size detection, eliminated duplicate 1080p badges & greedy HTML matching |
