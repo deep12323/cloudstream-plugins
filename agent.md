@@ -30,9 +30,8 @@ flowchart LR
 
 | Plugin Name | Internal ID | Version | Description |
 |---|---|---|---|
-| **TorrServe** | `TorrServe` | **`7`** | BitTorrent streaming engine |
+| **TorrServe** | `TorrServe` | **`8`** | BitTorrent streaming engine (includes warning bypass & live stats) |
 | **External Players** | `ExternalPlayers` | **`5`** | External video players integration |
-| **Skip Torrent Warning**| `SkipTorrentWarning` | `3` | Bypasses torrent confirmation dialog & displays live stats |
 | **Popup Blocker** | `PopupBlocker` | **`3`** | Universal shield blocking donation popups, announcement modals, and dialogs across all extensions (AllForU, CNCVerse, Raghav, Phisher Repo, etc.) |
 | **H2RxDMovies** | `H2RxDMovies` | **`5`** | 25-row catalogue streaming movies & TV series via HubCloud |
 | **Allinone Live TV** | `AllInOneLiveTV` | **`1`** | Live TV & Sports channels (JioTV Plus, SonyLiv, Sports TV, Fancode) |
@@ -424,6 +423,21 @@ flowchart LR
      * Decodes and decrypts `datas` (`AES-256-CTR`, `MD5("$user_id:$slug:$md5_id")`) and signs `mp4_native` `/sora/<size>/<token>` requests (matching JS `md5(Number)` key derivation) to resolve direct `video/mp4` streams across both R2 and chunked embeds with `Referer: https://abyssplayer.com/`.
      * Extracts progressive MP4 / HLS streams and tracks from `player.vimeo.com` embeds (`window.playerConfig`), falls back to CloudStream `loadExtractor` for StreamTape/YouTube, and loads hosted `.srt` subtitles via `/File/Get?virtualFilePath=...`.
   4. **Version**: Initial release **v1**.
+
+---
+
+### 16. TorrServe: Merge SkipTorrentWarning (v8)
+* **Goal**: Consolidate `SkipTorrentWarning` directly into `TorrServe` and remove the standalone `SkipTorrentWarning` plugin.
+* **Changes Made**:
+  1. **Merged Bypass & Live Stats into `TorrServeManager`**:
+     * Added `Application.ActivityLifecycleCallbacks`, foreground activity tracking (`getForegroundActivity`), proactive session bypass (`Torrent.hasAcceptedTorrentForThisSession`), reactive dialog dismissal (`autoDismissWarningDialog`), and player download status auto-expansion (`autoExpandTorrentStatus`).
+     * Added preference toggles (`isSkipTorrentWarningEnabled`, `isShowTorrentStatsEnabled`) with fallback migration from legacy `skip_torrent_warning_prefs`.
+     * Added `cleanup()` to cancel background coroutines and unregister lifecycle callbacks on plugin unload.
+  2. **Updated `TorrServePlugin`**:
+     * Added the `PLAYER & WARNINGS` settings card with `Skip Warning Dialog` and `Show Torrent Stats` switches, fixed a duplicate `actionsLayout`/`alertDialog.show()` block in the settings dialog, and wired `beforeUnload()` to `TorrServeManager.cleanup()`.
+  3. **Removed Standalone `SkipTorrentWarning`**:
+     * Removed `SkipTorrentWarning/` module, `builds/SkipTorrentWarning.cs3`, and its entry in `.github/workflows/build.yml`.
+  4. **Version**: Bumped **TorrServe** to **v8**.
 
 ---
 

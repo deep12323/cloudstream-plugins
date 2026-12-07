@@ -24,7 +24,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build Providers
-        run: ./gradlew :TorrServe:make :ExternalPlayers:make :SkipTorrentWarning:make :PopupBlocker:make :H2RxDMovies:make :AllInOneLiveTV:make :MoviesDrive:make :DesireMovies:make :SystemFont:make :NetflixPlayerUI:make :AudioBookBay:make :FlixMirror:make :DocumentaryArea:make :IHaveNoTV:make
+        run: ./gradlew :TorrServe:make :ExternalPlayers:make :PopupBlocker:make :H2RxDMovies:make :AllInOneLiveTV:make :MoviesDrive:make :DesireMovies:make :SystemFont:make :NetflixPlayerUI:make :AudioBookBay:make :FlixMirror:make :DocumentaryArea:make :IHaveNoTV:make
 
       - name: Generate repo.json and plugins.json
         run: |
@@ -32,7 +32,7 @@ jobs:
 
           echo '{
             "name": "cloudstream-plugins",
-            "iconUrl": "https://raw.githubusercontent.com/google/material-design-icons/master/png/action/extension/materialicons/48dp/2x/baseline_extension_white_48dp.png",
+            "iconUrl": "https://raw.githubusercontent.com/deep12323/cloudstream-plugins/master/repo_icon.jpeg",
             "description": "Cloudstream Plugins & Tools Repository",
             "manifestVersion": 1,
             "pluginLists": [
@@ -44,12 +44,12 @@ jobs:
             {
               "name": "TorrServe",
               "internalName": "TorrServe",
-              "url": "https://raw.githubusercontent.com/deep12323/cloudstream-plugins/builds/TorrServe.cs3?v=7",
+              "url": "https://raw.githubusercontent.com/deep12323/cloudstream-plugins/builds/TorrServe.cs3?v=8",
               "tvTypes": ["Torrent", "Movie", "TvSeries"],
               "language": "en",
               "iconUrl": "https://raw.githubusercontent.com/YouROK/TorrServer/master/server/web/public/favicon.ico",
               "apiVersion": 10,
-              "version": 7,
+              "version": 8,
               "authors": ["deepu2135"],
               "status": 1,
               "description": "BitTorrent streaming engine"
@@ -66,19 +66,6 @@ jobs:
               "authors": ["deepu2135"],
               "status": 1,
               "description": "External video players integration"
-            },
-            {
-              "name": "Skip Torrent Warning",
-              "internalName": "SkipTorrentWarning",
-              "url": "https://raw.githubusercontent.com/deep12323/cloudstream-plugins/builds/SkipTorrentWarning.cs3?v=3",
-              "tvTypes": ["Others"],
-              "language": "en",
-              "iconUrl": "https://raw.githubusercontent.com/google/material-design-icons/master/png/action/visibility_off/materialicons/48dp/2x/baseline_visibility_off_white_48dp.png",
-              "apiVersion": 10,
-              "version": 3,
-              "authors": ["deepu2135"],
-              "status": 1,
-              "description": "Bypasses '\''Stream Torrent'\'' confirmation dialog and shows stream stats in player controls"
             },
             {
               "name": "Popup Blocker",

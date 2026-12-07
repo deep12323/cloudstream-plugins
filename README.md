@@ -1,5 +1,7 @@
 # Cloudstream Plugins
 
+![cloudstream-plugins](repo_icon.jpeg)
+
 A collection of plugins and tools for [CloudStream 3](https://github.com/recloudstream/cloudstream).
 
 ## ⚙️ Installation & Setup

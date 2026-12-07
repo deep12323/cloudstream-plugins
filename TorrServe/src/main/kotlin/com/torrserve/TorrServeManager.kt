@@ -1,23 +1,37 @@
 package com.torrserve
 
+import android.app.Activity
+import android.app.Application
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.SharedPreferences
+import android.os.Bundle
+import android.util.Log
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.TextView
+import com.lagradost.cloudstream3.CommonActivity
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.mvvm.logError
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.lang.ref.WeakReference
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.net.URLDecoder
 import java.net.URLEncoder
 
 object TorrServeManager {
+    private const val TAG = "TorrServe"
     private const val PREFS_NAME = "TorrServePluginPrefs"
+    private const val LEGACY_SKIP_PREFS_NAME = "skip_torrent_warning_prefs"
     private const val KEY_CACHE_MB = "cache_size_mb"
     private const val KEY_PRELOAD_PERCENT = "preload_percent"
     private const val KEY_READ_AHEAD_PERCENT = "read_ahead_percent"
@@ -25,6 +39,10 @@ object TorrServeManager {
     private const val KEY_DISABLE_UPLOAD = "disable_upload"
     private const val KEY_DISCONNECT_TIMEOUT = "torrent_disconnect_timeout"
     private const val KEY_LAST_KNOWN_URL = "last_known_server_url"
+    private const val KEY_SKIP_TORRENT_WARNING = "skip_torrent_warning"
+    private const val KEY_SHOW_TORRENT_STATS = "show_torrent_stats"
+    private const val LEGACY_KEY_AUTO_BYPASS = "auto_bypass_enabled"
+    private const val LEGACY_KEY_AUTO_EXPAND_STATUS = "auto_expand_status_enabled"
 
     const val DEFAULT_CACHE_MB = 128L
     const val DEFAULT_PRELOAD_PERCENT = 15
@@ -167,26 +185,146 @@ object TorrServeManager {
     private var lastConfiguredUrl: String? = null
 
     @Volatile
-    private var isWatcherRunning = false
+    private var autoConfigJob: Job? = null
+
+    @Volatile
+    private var uiGuardianJob: Job? = null
+
+    private var currentActivityRef: WeakReference<Activity>? = null
+    private var registeredApp: Application? = null
+    private var lifecycleCallbacks: Application.ActivityLifecycleCallbacks? = null
 
     fun initContext(context: Context) {
         val appCtx = context.applicationContext ?: context
         appContext = appCtx
+        findActivityFromContext(context)?.let {
+            currentActivityRef = WeakReference(it)
+        }
+        registerActivityLifecycle(context)
         syncSettingsFileToDisk(appCtx)
         injectTrackersToEngine(appCtx)
-        enforceProactiveTorrentWarningBypass(appCtx)
+        if (isSkipTorrentWarningEnabled(appCtx)) {
+            enforceProactiveTorrentWarningBypass(appCtx)
+        }
     }
 
-    fun enforceProactiveTorrentWarningBypass(context: Context? = null) {
+    private fun findActivityFromContext(context: Context?): Activity? {
+        var ctx = context
+        while (ctx is ContextWrapper) {
+            if (ctx is Activity) return ctx
+            ctx = ctx.baseContext
+        }
+        return null
+    }
+
+    private fun registerActivityLifecycle(context: Context) {
+        val app = (context.applicationContext as? Application) ?: (context as? Application) ?: return
+        if (lifecycleCallbacks != null) return
+
+        val callbacks = object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+                currentActivityRef = WeakReference(activity)
+                if (isSkipTorrentWarningEnabled(activity)) {
+                    enforceProactiveTorrentWarningBypass(activity)
+                }
+            }
+
+            override fun onActivityStarted(activity: Activity) {
+                currentActivityRef = WeakReference(activity)
+                if (isSkipTorrentWarningEnabled(activity)) {
+                    enforceProactiveTorrentWarningBypass(activity)
+                }
+            }
+
+            override fun onActivityResumed(activity: Activity) {
+                currentActivityRef = WeakReference(activity)
+                if (isSkipTorrentWarningEnabled(activity)) {
+                    enforceProactiveTorrentWarningBypass(activity)
+                }
+                if (isShowTorrentStatsEnabled(activity)) {
+                    autoExpandTorrentStatus(activity)
+                }
+            }
+
+            override fun onActivityPaused(activity: Activity) {}
+            override fun onActivityStopped(activity: Activity) {}
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {
+                if (currentActivityRef?.get() === activity) {
+                    currentActivityRef = null
+                }
+            }
+        }
+
+        app.registerActivityLifecycleCallbacks(callbacks)
+        registeredApp = app
+        lifecycleCallbacks = callbacks
+    }
+
+    fun getForegroundActivity(): Activity? {
+        runCatching {
+            val act = CommonActivity.activity
+            if (act != null && !act.isFinishing && !act.isDestroyed) {
+                currentActivityRef = WeakReference(act)
+                return act
+            }
+        }
+
+        runCatching {
+            val clazz = Class.forName("com.lagradost.cloudstream3.CommonActivity")
+            val instance = runCatching {
+                clazz.getDeclaredField("INSTANCE").apply { isAccessible = true }.get(null)
+            }.getOrNull()
+            val act = runCatching {
+                clazz.getMethod("getActivity").invoke(instance) as? Activity
+            }.getOrNull() ?: runCatching {
+                clazz.getMethod("getActivity").invoke(null) as? Activity
+            }.getOrNull()
+
+            if (act != null && !act.isFinishing && !act.isDestroyed) {
+                currentActivityRef = WeakReference(act)
+                return act
+            }
+        }
+
+        val cached = currentActivityRef?.get()
+        if (cached != null && !cached.isFinishing && !cached.isDestroyed) {
+            return cached
+        }
+
+        return null
+    }
+
+    private fun getTorrentClassLoaders(context: Context?): List<ClassLoader> {
         val targetCtx = context ?: appContext
-        val classLoaders = listOfNotNull(
+        return listOfNotNull(
             targetCtx?.classLoader,
             Thread.currentThread().contextClassLoader,
             TorrServeManager::class.java.classLoader
         ).distinct()
+    }
 
-        for (cl in classLoaders) {
-            runCatching {
+    /**
+     * Proactive Session Bypass:
+     * Sets `Torrent.hasAcceptedTorrentForThisSession = true` so CloudStream's
+     * "Stream Torrent" confirmation AlertDialog is skipped immediately.
+     */
+    fun enforceProactiveTorrentWarningBypass(context: Context? = null): Boolean {
+        return setTorrentAcceptedSessionValue(true, context)
+    }
+
+    /**
+     * Resets `Torrent.hasAcceptedTorrentForThisSession` back to null (unaccepted).
+     */
+    fun resetTorrentWarningSessionState(context: Context? = null): Boolean {
+        return setTorrentAcceptedSessionValue(null, context)
+    }
+
+    private fun setTorrentAcceptedSessionValue(targetValue: Boolean?, context: Context?): Boolean {
+        var succeeded = false
+
+        for (cl in getTorrentClassLoaders(context)) {
+            val success = runCatching {
                 val torrentClass = Class.forName("com.lagradost.cloudstream3.ui.player.Torrent", true, cl)
                 val instance = runCatching {
                     torrentClass.getDeclaredField("INSTANCE").apply { isAccessible = true }.get(null)
@@ -200,8 +338,10 @@ object TorrServeManager {
 
                 if (setter != null) {
                     setter.isAccessible = true
-                    if (instance != null) runCatching { setter.invoke(instance, true) }
-                    runCatching { setter.invoke(null, true) }
+                    if (instance != null) {
+                        runCatching { setter.invoke(instance, targetValue); succeeded = true }
+                    }
+                    runCatching { setter.invoke(null, targetValue); succeeded = true }
                 }
 
                 var currClass: Class<*>? = torrentClass
@@ -210,14 +350,137 @@ object TorrServeManager {
                         currClass.getDeclaredField("hasAcceptedTorrentForThisSession").apply { isAccessible = true }
                     }.getOrNull()
                     if (field != null) {
-                        if (instance != null) runCatching { field.set(instance, true) }
-                        runCatching { field.set(null, true) }
+                        if (instance != null) {
+                            runCatching { field.set(instance, targetValue); succeeded = true }
+                        }
+                        runCatching { field.set(null, targetValue); succeeded = true }
                         break
                     }
                     currClass = currClass.superclass
                 }
+
+                succeeded
+            }.getOrDefault(false)
+
+            if (success) {
+                Log.d(TAG, "Updated Torrent.hasAcceptedTorrentForThisSession to $targetValue")
+                break
             }
         }
+
+        return succeeded
+    }
+
+    fun getCurrentTorrentSessionState(context: Context? = null): Boolean? {
+        for (cl in getTorrentClassLoaders(context)) {
+            val state = runCatching {
+                val torrentClass = Class.forName("com.lagradost.cloudstream3.ui.player.Torrent", true, cl)
+                val instance = runCatching {
+                    torrentClass.getDeclaredField("INSTANCE").apply { isAccessible = true }.get(null)
+                }.getOrNull()
+
+                val getter = torrentClass.methods.firstOrNull {
+                    it.name == "getHasAcceptedTorrentForThisSession" && it.parameterTypes.isEmpty()
+                } ?: torrentClass.declaredMethods.firstOrNull {
+                    it.name == "getHasAcceptedTorrentForThisSession" && it.parameterTypes.isEmpty()
+                }
+
+                if (getter != null) {
+                    getter.isAccessible = true
+                    val res = (getter.invoke(instance) ?: getter.invoke(null)) as? Boolean
+                    if (res != null) return@runCatching res
+                }
+
+                var currClass: Class<*>? = torrentClass
+                while (currClass != null && currClass != Any::class.java) {
+                    val field = runCatching {
+                        currClass.getDeclaredField("hasAcceptedTorrentForThisSession").apply { isAccessible = true }
+                    }.getOrNull()
+                    if (field != null) {
+                        val value = (field.get(instance) ?: field.get(null)) as? Boolean
+                        if (value != null) return@runCatching value
+                    }
+                    currClass = currClass.superclass
+                }
+                null
+            }.getOrNull()
+
+            if (state != null) return state
+        }
+        return null
+    }
+
+    /**
+     * Reactive Safety Net: if the torrent warning AlertDialog is shown on screen,
+     * automatically clicks its positive button so playback is never blocked.
+     */
+    private fun autoDismissWarningDialog(activity: Activity): Boolean {
+        return runCatching {
+            val decorView = activity.window?.decorView ?: return false
+            var clicked = false
+
+            fun scanView(view: View): Boolean {
+                if (clicked) return true
+
+                if (view is TextView) {
+                    val text = view.text?.toString() ?: ""
+                    val isTorrentWarning = text.contains("Stream Torrent", ignoreCase = true) ||
+                        (text.contains("Torrent", ignoreCase = true) && text.contains("tracked", ignoreCase = true))
+
+                    if (isTorrentWarning) {
+                        val root = view.rootView ?: return false
+                        val positiveBtn = root.findViewById<Button>(android.R.id.button1)
+                        if (positiveBtn != null && positiveBtn.isShown) {
+                            positiveBtn.performClick()
+                            clicked = true
+                            Log.i(TAG, "Auto-dismissed torrent warning dialog")
+                            return true
+                        }
+                    }
+                }
+
+                if (view is ViewGroup) {
+                    for (i in 0 until view.childCount) {
+                        val child = view.getChildAt(i) ?: continue
+                        if (scanView(child)) return true
+                    }
+                }
+                return false
+            }
+
+            scanView(decorView)
+            clicked
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Auto-expands the torrent download status card (speed, connections, progress)
+     * in player controls whenever a torrent stream is active.
+     */
+    fun autoExpandTorrentStatus(activity: Activity): Boolean {
+        return runCatching {
+            val res = activity.resources ?: return false
+            val pkg = activity.packageName
+            val downloadHeaderId = res.getIdentifier("download_header", "id", pkg)
+            val toggleId = res.getIdentifier("download_header_toggle", "id", pkg)
+
+            if (downloadHeaderId == 0) return false
+
+            val downloadHeader = activity.findViewById<View>(downloadHeaderId) ?: return false
+            val toggle = if (toggleId != 0) activity.findViewById<View>(toggleId) else null
+
+            val isTorrentActive = toggle != null && toggle.visibility == View.VISIBLE
+            if (isTorrentActive) {
+                if (downloadHeader.visibility != View.VISIBLE) {
+                    downloadHeader.visibility = View.VISIBLE
+                }
+                downloadHeader.setOnClickListener {
+                    // Keep download stats visible while controls are shown
+                }
+                return true
+            }
+            false
+        }.getOrDefault(false)
     }
 
     private fun getPrefs(context: Context): SharedPreferences {
@@ -286,6 +549,48 @@ object TorrServeManager {
         getPrefs(context).edit().putString(KEY_LAST_KNOWN_URL, url).apply()
     }
 
+    fun isSkipTorrentWarningEnabled(context: Context): Boolean {
+        val prefs = getPrefs(context)
+        if (prefs.contains(KEY_SKIP_TORRENT_WARNING)) {
+            return prefs.getBoolean(KEY_SKIP_TORRENT_WARNING, true)
+        }
+        val legacyPrefs = context.getSharedPreferences(LEGACY_SKIP_PREFS_NAME, Context.MODE_PRIVATE)
+        return if (legacyPrefs.contains(LEGACY_KEY_AUTO_BYPASS)) {
+            legacyPrefs.getBoolean(LEGACY_KEY_AUTO_BYPASS, true)
+        } else {
+            true
+        }
+    }
+
+    fun setSkipTorrentWarningEnabled(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_SKIP_TORRENT_WARNING, enabled).apply()
+        if (enabled) {
+            enforceProactiveTorrentWarningBypass(context)
+        } else {
+            resetTorrentWarningSessionState(context)
+        }
+    }
+
+    fun isShowTorrentStatsEnabled(context: Context): Boolean {
+        val prefs = getPrefs(context)
+        if (prefs.contains(KEY_SHOW_TORRENT_STATS)) {
+            return prefs.getBoolean(KEY_SHOW_TORRENT_STATS, true)
+        }
+        val legacyPrefs = context.getSharedPreferences(LEGACY_SKIP_PREFS_NAME, Context.MODE_PRIVATE)
+        return if (legacyPrefs.contains(LEGACY_KEY_AUTO_EXPAND_STATUS)) {
+            legacyPrefs.getBoolean(LEGACY_KEY_AUTO_EXPAND_STATUS, true)
+        } else {
+            true
+        }
+    }
+
+    fun setShowTorrentStatsEnabled(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_SHOW_TORRENT_STATS, enabled).apply()
+        if (enabled) {
+            getForegroundActivity()?.let { autoExpandTorrentStatus(it) }
+        }
+    }
+
     /**
      * Persists user settings directly into TorrServer's settings.json on disk.
      * TorrServer reads this file automatically on startup in InitSets(), ensuring
@@ -346,45 +651,87 @@ object TorrServeManager {
 
     fun startAutoConfigDaemon(context: Context) {
         initContext(context)
-        if (isWatcherRunning) return
-        isWatcherRunning = true
 
-        CoroutineScope(Dispatchers.IO).launch {
-            // 1. Initial boot / handshake with retry
-            runCatching {
-                val url = getOrStartServer(context)
-                applyBufferSettings(url, context)
-            }
+        if (autoConfigJob?.isActive != true) {
+            autoConfigJob = CoroutineScope(Dispatchers.IO).launch {
+                // 1. Initial boot / handshake with retry
+                runCatching {
+                    val url = getOrStartServer(context)
+                    applyBufferSettings(url, context)
+                }
 
-            // 2. Background daemon: keeps active TorrServer synced with user configuration
-            while (true) {
-                try {
-                    val targetCtx = appContext ?: context
-                    enforceProactiveTorrentWarningBypass(targetCtx)
-                    injectTrackersToEngine(targetCtx)
+                // 2. Background daemon: keeps active TorrServer synced with user configuration
+                while (true) {
+                    try {
+                        val targetCtx = appContext ?: context
+                        injectTrackersToEngine(targetCtx)
 
-                    val url = activeServerUrl
-                        ?: getLastKnownUrl(targetCtx)?.takeIf { isServerAlive(it) }
-                        ?: getInbuiltUrlFromReflection()
-                        ?: if (isServerAlive("http://127.0.0.1:8090")) "http://127.0.0.1:8090" else null
+                        val url = activeServerUrl
+                            ?: getLastKnownUrl(targetCtx)?.takeIf { isServerAlive(it) }
+                            ?: getInbuiltUrlFromReflection()
+                            ?: if (isServerAlive("http://127.0.0.1:8090")) "http://127.0.0.1:8090" else null
 
-                    if (url != null) {
-                        if (isServerAlive(url)) {
-                            activeServerUrl = url
-                            setLastKnownUrl(targetCtx, url)
-                            if (url != lastConfiguredUrl) {
-                                if (applyBufferSettings(url, targetCtx)) {
-                                    lastConfiguredUrl = url
+                        if (url != null) {
+                            if (isServerAlive(url)) {
+                                activeServerUrl = url
+                                setLastKnownUrl(targetCtx, url)
+                                if (url != lastConfiguredUrl) {
+                                    if (applyBufferSettings(url, targetCtx)) {
+                                        lastConfiguredUrl = url
+                                    }
                                 }
                             }
                         }
+                    } catch (e: Throwable) {
+                        // silently handle
                     }
-                } catch (e: Throwable) {
-                    // silently handle
+                    delay(1500)
                 }
-                delay(1500)
             }
         }
+
+        if (uiGuardianJob?.isActive != true) {
+            uiGuardianJob = CoroutineScope(Dispatchers.Main.immediate).launch {
+                while (true) {
+                    try {
+                        val targetCtx = appContext ?: context
+                        if (isSkipTorrentWarningEnabled(targetCtx)) {
+                            if (getCurrentTorrentSessionState(targetCtx) != true) {
+                                enforceProactiveTorrentWarningBypass(targetCtx)
+                            }
+                            getForegroundActivity()?.let { act ->
+                                autoDismissWarningDialog(act)
+                            }
+                        }
+
+                        if (isShowTorrentStatsEnabled(targetCtx)) {
+                            getForegroundActivity()?.let { act ->
+                                autoExpandTorrentStatus(act)
+                            }
+                        }
+                    } catch (e: Throwable) {
+                        Log.w(TAG, "Torrent UI guardian tick warning: ${e.message}")
+                    }
+                    delay(500)
+                }
+            }
+        }
+    }
+
+    fun cleanup() {
+        autoConfigJob?.cancel()
+        autoConfigJob = null
+        uiGuardianJob?.cancel()
+        uiGuardianJob = null
+        keepAliveJob?.cancel()
+        keepAliveJob = null
+        lastActiveHash = null
+
+        lifecycleCallbacks?.let { cb ->
+            registeredApp?.unregisterActivityLifecycleCallbacks(cb)
+        }
+        lifecycleCallbacks = null
+        registeredApp = null
     }
 
     suspend fun getOrStartServer(context: Context?): String {

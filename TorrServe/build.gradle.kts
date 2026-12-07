@@ -5,7 +5,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0")
 }
 
-version = 7
+version = 8
 
 cloudstream {
     description = "BitTorrent streaming engine"

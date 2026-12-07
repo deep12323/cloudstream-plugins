@@ -34,6 +34,10 @@ class TorrServePlugin : Plugin() {
         }
     }
 
+    override fun beforeUnload() {
+        TorrServeManager.cleanup()
+    }
+
     private fun dp(ctx: Context, value: Int): Int {
         return (value * ctx.resources.displayMetrics.density).toInt()
     }
@@ -63,6 +67,8 @@ class TorrServePlugin : Plugin() {
         var currentTimeout = TorrServeManager.getDisconnectTimeout(ctx)
         var currentUseDisk = TorrServeManager.getUseDisk(ctx)
         var currentDisableUpload = TorrServeManager.getDisableUpload(ctx)
+        var currentSkipWarning = TorrServeManager.isSkipTorrentWarningEnabled(ctx)
+        var currentShowStats = TorrServeManager.isShowTorrentStatsEnabled(ctx)
 
         val rootScroll = ScrollView(ctx).apply {
             isFillViewport = true
@@ -719,6 +725,88 @@ class TorrServePlugin : Plugin() {
 
         mainLayout.addView(togglesCard)
 
+        // --- 7. CARD: PLAYER & WARNINGS ---
+        val playerCard = createCard()
+        val playerTitle = TextView(ctx).apply {
+            text = "PLAYER & WARNINGS"
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#94A3B8"))
+            setPadding(0, 0, 0, dp(ctx, 8))
+        }
+        playerCard.addView(playerTitle)
+
+        fun createSwitchRow(
+            title: String,
+            subtitle: String,
+            initialState: Boolean,
+            bottomPadDp: Int,
+            onChanged: (Boolean) -> Unit
+        ): Pair<LinearLayout, Switch> {
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(ctx, 4), 0, dp(ctx, bottomPadDp))
+            }
+            val textLayout = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val titleLabel = TextView(ctx).apply {
+                text = title
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor("#F1F5F9"))
+            }
+            val subLabel = TextView(ctx).apply {
+                text = subtitle
+                textSize = 11f
+                setTextColor(Color.parseColor("#64748B"))
+            }
+            textLayout.addView(titleLabel)
+            textLayout.addView(subLabel)
+
+            val toggle = Switch(ctx).apply {
+                isFocusable = true
+                isChecked = initialState
+                setOnCheckedChangeListener { _, isChecked ->
+                    onChanged(isChecked)
+                }
+            }
+            row.addView(textLayout)
+            row.addView(toggle)
+            return row to toggle
+        }
+
+        val (skipWarningRow, _) = createSwitchRow(
+            title = "Skip Warning Dialog",
+            subtitle = "Automatically bypass 'Stream Torrent' popup",
+            initialState = currentSkipWarning,
+            bottomPadDp = 8
+        ) { enabled ->
+            currentSkipWarning = enabled
+        }
+        playerCard.addView(skipWarningRow)
+
+        val playerDivider = View(ctx).apply {
+            background = ColorDrawable(Color.parseColor("#263043"))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 1)).apply {
+                setMargins(0, dp(ctx, 4), 0, dp(ctx, 8))
+            }
+        }
+        playerCard.addView(playerDivider)
+
+        val (showStatsRow, _) = createSwitchRow(
+            title = "Show Torrent Stats",
+            subtitle = "Display speed & connections in player controls",
+            initialState = currentShowStats,
+            bottomPadDp = 4
+        ) { enabled ->
+            currentShowStats = enabled
+        }
+        playerCard.addView(showStatsRow)
+        mainLayout.addView(playerCard)
+
         // --- 8. CARD: TRACKERS ---
         val trackersCard = createCard()
         val trackersTitle = TextView(ctx).apply {
@@ -821,6 +909,8 @@ class TorrServePlugin : Plugin() {
                 TorrServeManager.setDisconnectTimeout(ctx, currentTimeout)
                 TorrServeManager.setUseDisk(ctx, currentUseDisk)
                 TorrServeManager.setDisableUpload(ctx, currentDisableUpload)
+                TorrServeManager.setSkipTorrentWarningEnabled(ctx, currentSkipWarning)
+                TorrServeManager.setShowTorrentStatsEnabled(ctx, currentShowStats)
 
                 TorrServeManager.syncSettingsFileToDisk(ctx)
 
@@ -830,13 +920,6 @@ class TorrServePlugin : Plugin() {
                 alertDialog.dismiss()
             }
         }
-
-        actionsLayout.addView(cancelBtn)
-        actionsLayout.addView(applyBtn)
-        mainLayout.addView(actionsLayout)
-
-        alertDialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        alertDialog.show()
 
         actionsLayout.addView(cancelBtn)
         actionsLayout.addView(applyBtn)
