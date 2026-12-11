@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
 import com.lagradost.cloudstream3.*
+import com.lagradost.cloudstream3.LoadResponse.Companion.addImdbId
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
@@ -390,6 +391,10 @@ class FlixMirrorProvider : MainAPI() {
                     cachedItem?.ott_network?.takeIf { it.isNotBlank() }?.let { add(it) }
                 }.distinct().ifEmpty { null }
 
+                val finalImdbId = details?.imdb_id?.trim()?.takeIf { it.isNotBlank() }
+                    ?: imdbId?.trim()?.takeIf { it.isNotBlank() }
+                imdbId = finalImdbId
+
                 if (isSeries) {
                     val episodes = mutableListOf<Episode>()
                     if (streamData != null && streamData.seasons.isNotEmpty()) {
@@ -453,12 +458,13 @@ class FlixMirrorProvider : MainAPI() {
                         this.actors = castActors?.ifEmpty { null }
                         if (rating != null) this.score = Score.from10(rating)
                         if (durationMin != null) this.duration = durationMin
+                        finalImdbId?.let { addImdbId(it) }
                     }
                 } else {
                     val moviePayload = mapper.writeValueAsString(
                         FlixLinkPayload(
                             embedUrl = embedUrl,
-                            imdbId = imdbId,
+                            imdbId = finalImdbId,
                             mediaType = "movie"
                         )
                     )
@@ -471,6 +477,7 @@ class FlixMirrorProvider : MainAPI() {
                         this.actors = castActors?.ifEmpty { null }
                         if (rating != null) this.score = Score.from10(rating)
                         if (durationMin != null) this.duration = durationMin
+                        finalImdbId?.let { addImdbId(it) }
                     }
                 }
             }

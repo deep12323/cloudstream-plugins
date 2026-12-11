@@ -1,6 +1,6 @@
 import java.io.File
 
-version = 1
+version = 2
 
 cloudstream {
     description = "Stream HD Bollywood, Hollywood, South Indian & Korean movies and web series from FlixMirror"

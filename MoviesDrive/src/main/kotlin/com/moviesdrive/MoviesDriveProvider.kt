@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
 import com.lagradost.cloudstream3.*
+import com.lagradost.cloudstream3.LoadResponse.Companion.addImdbId
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.loadExtractor
 import kotlinx.coroutines.async
@@ -26,6 +27,18 @@ class MoviesDriveProvider(private val pluginContext: Context? = null) : MainAPI(
 
     private val mapper = jacksonObjectMapper().apply {
         configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+    }
+
+    private val imdbCache = Collections.synchronizedMap(
+        object : LinkedHashMap<String, String>(256, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > 256
+        }
+    )
+
+    private fun normalizeImdbCacheKey(url: String): String {
+        return runCatching {
+            java.net.URI(url).path?.trimEnd('/')?.lowercase().orEmpty()
+        }.getOrDefault(url.substringAfter("://").substringAfter("/").trimEnd('/').lowercase())
     }
 
     private val requestHeaders = mapOf(
@@ -306,6 +319,10 @@ class MoviesDriveProvider(private val pluginContext: Context? = null) : MainAPI(
                         (doc.category?.any { it.contains("series", ignoreCase = true) || it.contains("web", ignoreCase = true) } == true)
                 val year = extractYear(rawTitle)
                 val posterUrl = doc.post_thumbnail
+                val tsImdb = doc.imdb_id?.trim()?.takeIf { it.matches(Regex("""tt\d{6,}""", RegexOption.IGNORE_CASE)) }
+                if (tsImdb != null) {
+                    imdbCache[normalizeImdbCacheKey(fullUrl)] = tsImdb
+                }
 
                 if (isSeries) {
                     newTvSeriesSearchResponse(title, fullUrl, TvType.TvSeries) {
@@ -538,10 +555,14 @@ class MoviesDriveProvider(private val pluginContext: Context? = null) : MainAPI(
                 p.replace(Regex("""\s{2,}"""), " ").trim()
             }?.takeIf { it.isNotBlank() }
 
-            // 3. Rating
+            // 3. Rating & IMDb ID
             val ratingText = doc.selectFirst("div:contains(iMDB Rating), p:contains(iMDB Rating)")?.text()
             val ratingMatch = Regex("""(\d+(?:\.\d+)?)\s*/\s*10""").find(ratingText ?: "")
             val scoreVal = ratingMatch?.groupValues?.get(1)?.toDoubleOrNull()
+            val imdbId = Regex("""imdb\.com/title/(tt\d{6,})""", RegexOption.IGNORE_CASE)
+                .find(docHtml)?.groupValues?.get(1)
+                ?: Regex("""\b(tt\d{7,9})\b""").find(docHtml)?.groupValues?.get(1)
+                ?: imdbCache[normalizeImdbCacheKey(targetUrl)]
 
             // 4. Tags / Genres
             val genreMatch = Regex("""(?i)\bGenre\s*:\s*([^<\n\r]+|<[^>]+>[^<]+</[^>]+>)""").find(docHtml)
@@ -873,6 +894,7 @@ class MoviesDriveProvider(private val pluginContext: Context? = null) : MainAPI(
                     this.tags = cleanTags.ifEmpty { null }
                     this.actors = actors.ifEmpty { null }
                     if (scoreVal != null) this.score = Score.from10(scoreVal)
+                    imdbId?.let { addImdbId(it) }
                 }
             } else {
                 // Movie: Gather all download items sorted by decreasing file size
@@ -894,6 +916,7 @@ class MoviesDriveProvider(private val pluginContext: Context? = null) : MainAPI(
                     this.tags = cleanTags.ifEmpty { null }
                     this.actors = actors.ifEmpty { null }
                     if (scoreVal != null) this.score = Score.from10(scoreVal)
+                    imdbId?.let { addImdbId(it) }
                 }
             }
         } catch (e: Exception) {

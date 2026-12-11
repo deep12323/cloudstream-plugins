@@ -35,13 +35,14 @@ flowchart LR
 | **Popup Blocker** | `PopupBlocker` | **`4`** | Blocks donation popups and sponsor dialogs |
 | **H2RxDMovies** | `H2RxDMovies` | **`5`** | 25-row catalogue streaming movies & TV series via HubCloud |
 | **Allinone Live TV** | `AllInOneLiveTV` | **`1`** | Live TV & Sports channels (JioTV Plus, SonyLiv, Sports TV, Fancode) |
-| **MoviesDrive** | `MoviesDrive` | **`10`** | Stream links true resolution & size detection, eliminated duplicate 1080p badges & greedy HTML matching |
+| **MoviesDrive** | `MoviesDrive` | **`11`** | Stream links true resolution & size detection, eliminated duplicate 1080p badges & greedy HTML matching, Simkl IMDb ID support |
 | **DesireMovies** | `DesireMovies` | **`2`** | Stream links true resolution & size detection, eliminated duplicate 1080p badges & greedy HTML matching |
 | **System Font** | `SystemFont` | **`13`** | Safe Pre-Inflation Shield, PreDraw Gate & Native Opaque BottomSheet Protection |
 | **AudioBookBay** | `AudioBookBay` | **`3`** | Stream unabridged audiobooks from AudioBookBay via TorrServer & BitTorrent |
-| **FlixMirror** | `FlixMirror` | **`1`** | Stream HD Bollywood, Hollywood, South Indian & Korean movies and web series from FlixMirror via PlayDrive HLS |
+| **FlixMirror** | `FlixMirror` | **`2`** | Stream HD Bollywood, Hollywood, South Indian & Korean movies and web series from FlixMirror via PlayDrive HLS (with Simkl IMDb ID support) |
 | **Documentary Area** | `DocumentaryArea` | **`1`** | Stream documentaries, docuseries, and 3D films with subtitles from Documentary Area |
 | **I Have No TV** | `IHaveNoTV` | **`1`** | Stream documentaries, docuseries, and educational films with subtitles from I Have No TV |
+| **Simkl Auto Sync** | `SimklAutoSync` | **`2`** | Automatic Simkl watch history sync & live scrobbling for movies, series, external players, and title/year fallback lookup |
 
 ---
 
@@ -438,6 +439,19 @@ flowchart LR
   3. **Removed Standalone `SkipTorrentWarning`**:
      * Removed `SkipTorrentWarning/` module, `builds/SkipTorrentWarning.cs3`, and its entry in `.github/workflows/build.yml`.
   4. **Version**: Bumped **TorrServe** to **v8**.
+
+---
+
+### 17. SimklAutoSync: Automatic Simkl Watch History & Live Scrobbling (v1 & v2)
+* **Goal**: Automatically sync watch history and scrobble playback to Simkl across all Simkl-supported extensions (plus FlixMirror, MoviesDrive, and non-ID extensions) for movies, multi-season/out-of-order series & anime, and external players without modifying CloudStream core.
+* **Architecture & Features**:
+  1. **Reuses CloudStream Simkl Auth**: Reads the logged-in Simkl `AuthToken` and headers directly from `AccountManager.syncApis` / `SimklApi.Companion.getHeaders()`.
+  2. **Universal ID Extraction & Title Fallback (v2)**: Extracts `simkl`, `imdb`, `tmdb`, `mal`, and `anilist` IDs from `LoadResponse.syncData`, and falls back to Simkl `/search/movie`, `/search/tv`, and `/search/anime` title + year matching (with persistent cache) for extensions without IMDb/TMDb IDs.
+  3. **FlixMirror (v2) & MoviesDrive (v11) Simkl ID Integration**: Wired `addImdbId(...)` into `FlixMirrorProvider` and IMDb extraction/caching (`imdb_id` from Typesense & HTML) + `addImdbId(...)` into `MoviesDriveProvider`.
+  4. **Built-in Player (`GeneratorPlayer`)**: Polls live playback progress, sends `/scrobble/start`, `/scrobble/pause`, `/scrobble/stop` when Live Scrobbling is enabled, and marks movies (`/sync/history` `movies`) and exact `(season, episode)` series episodes (`/sync/history` `shows`) watched at the configured threshold (default `80%`).
+  5. **External Player Support**: Snapshots episode positions on `ResultFragmentPhone` / `ResultFragmentTv` pause and checks `DataStoreHelper.getViewPos` on resume to sync completed external-player sessions when the player returns `position`/`duration`.
+  6. **Deduplication, Offline Queue & Settings UI**: 12-hour per-item deduplication, persistent retry queue (`50` items max), recent sync log, configurable threshold (`70%–90%`), and individual toggles in `SimklAutoSyncSettingsDialog`.
+  7. **Version**: Updated to **v2**.
 
 ---
 

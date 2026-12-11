@@ -24,7 +24,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build Providers
-        run: ./gradlew :TorrServe:make :ExternalPlayers:make :PopupBlocker:make :H2RxDMovies:make :AllInOneLiveTV:make :MoviesDrive:make :DesireMovies:make :SystemFont:make :NetflixPlayerUI:make :AudioBookBay:make :FlixMirror:make :DocumentaryArea:make :IHaveNoTV:make
+        run: ./gradlew :TorrServe:make :ExternalPlayers:make :PopupBlocker:make :H2RxDMovies:make :AllInOneLiveTV:make :MoviesDrive:make :DesireMovies:make :SystemFont:make :NetflixPlayerUI:make :AudioBookBay:make :FlixMirror:make :DocumentaryArea:make :IHaveNoTV:make :SimklAutoSync:make
 
       - name: Generate repo.json and plugins.json
         run: |
@@ -109,12 +109,12 @@ jobs:
             {
               "name": "MoviesDrive",
               "internalName": "MoviesDrive",
-              "url": "https://raw.githubusercontent.com/deep12323/cloudstream-plugins/builds/MoviesDrive.cs3?v=10",
+              "url": "https://raw.githubusercontent.com/deep12323/cloudstream-plugins/builds/MoviesDrive.cs3?v=11",
               "tvTypes": ["Movie", "TvSeries"],
               "language": "en",
               "iconUrl": "https://new4.moviesdrive.cyou/wp-content/uploads/2026/01/log.png",
               "apiVersion": 10,
-              "version": 10,
+              "version": 11,
               "authors": ["deepu2135"],
               "status": 1,
               "description": "Stream movies & TV series from MoviesDrive (HubCloud, GDFlix direct R2, Google CDN & Pixeldrain Bypass)"
@@ -174,12 +174,12 @@ jobs:
             {
               "name": "FlixMirror",
               "internalName": "FlixMirror",
-              "url": "https://raw.githubusercontent.com/deep12323/cloudstream-plugins/builds/FlixMirror.cs3?v=1",
+              "url": "https://raw.githubusercontent.com/deep12323/cloudstream-plugins/builds/FlixMirror.cs3?v=2",
               "tvTypes": ["Movie", "TvSeries"],
               "language": "en",
               "iconUrl": "https://flixmirror.jiostar.work/assets/icon-192.png",
               "apiVersion": 1,
-              "version": 1,
+              "version": 2,
               "authors": ["deepu2135"],
               "status": 1,
               "description": "Stream HD Bollywood, Hollywood, South Indian & Korean movies and web series from FlixMirror"
@@ -209,6 +209,19 @@ jobs:
               "authors": ["deepu2135"],
               "status": 1,
               "description": "Stream documentaries, docuseries, and educational films with subtitles from I Have No TV"
+            },
+            {
+              "name": "Simkl Auto Sync",
+              "internalName": "SimklAutoSync",
+              "url": "https://raw.githubusercontent.com/deep12323/cloudstream-plugins/builds/SimklAutoSync.cs3?v=2",
+              "tvTypes": ["Others"],
+              "language": "en",
+              "iconUrl": "https://raw.githubusercontent.com/google/material-design-icons/master/png/av/playlist_add_check/materialicons/48dp/2x/baseline_playlist_add_check_white_48dp.png",
+              "apiVersion": 1,
+              "version": 2,
+              "authors": ["deepu2135"],
+              "status": 1,
+              "description": "Automatically syncs watch history and live scrobble progress to Simkl for movies, series, and external players across Simkl-supported extensions"
             }
           ]' > builds/plugins.json
 
