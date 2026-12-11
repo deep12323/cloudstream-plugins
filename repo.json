@@ -1,0 +1,9 @@
+{
+  "name": "cloudstream-plugins",
+  "iconUrl": "https://raw.githubusercontent.com/deep12323/cloudstream-plugins/master/repo_icon.jpeg?v=2",
+  "description": "Cloudstream Plugins & Tools Repository",
+  "manifestVersion": 1,
+  "pluginLists": [
+    "https://raw.githubusercontent.com/deep12323/cloudstream-plugins/builds/plugins.json?v=2"
+  ]
+}
